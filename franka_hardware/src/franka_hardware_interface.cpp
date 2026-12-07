@@ -15,8 +15,10 @@
 #include <franka_hardware/franka_hardware_interface.hpp>
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <exception>
+#include <memory>
 
 #include <franka/exception.h>
 #include <hardware_interface/handle.hpp>
@@ -35,42 +37,25 @@ using CommandInterface = hardware_interface::CommandInterface;
 FrankaHardwareInterface::FrankaHardwareInterface(std::unique_ptr<Robot> robot)
     : robot_{std::move(robot)} {}
 
-std::vector<StateInterface> FrankaHardwareInterface::export_state_interfaces() {
-  std::vector<StateInterface> state_interfaces;
-  for (auto i = 0U; i < info_.joints.size(); i++) {
-    state_interfaces.emplace_back(StateInterface(
-        info_.joints[i].name, hardware_interface::HW_IF_POSITION, &hw_positions_.at(i)));
-    state_interfaces.emplace_back(StateInterface(
-        info_.joints[i].name, hardware_interface::HW_IF_VELOCITY, &hw_velocities_.at(i)));
-    state_interfaces.emplace_back(
-        StateInterface(info_.joints[i].name, hardware_interface::HW_IF_EFFORT, &hw_efforts_.at(i)));
-  }
+std::vector<hardware_interface::InterfaceDescription>
+FrankaHardwareInterface::export_unlisted_state_interface_descriptions() {
+  std::vector<hardware_interface::InterfaceDescription> state_interfaces;
 
-  state_interfaces.emplace_back(StateInterface(
-      k_robot_name, k_robot_state_interface_name,
-      reinterpret_cast<double*>(  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
-          &hw_franka_robot_state_addr_)));
-  state_interfaces.emplace_back(StateInterface(
-      k_robot_name, k_robot_model_interface_name,
-      reinterpret_cast<double*>(  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
-          &hw_franka_model_ptr_)));
+  hardware_interface::InterfaceInfo robot_state_info;
+  robot_state_info.name = k_robot_state_interface_name;
+
+  hardware_interface::InterfaceInfo robot_model_info;
+  robot_model_info.name = k_robot_model_interface_name;
+
+  state_interfaces.emplace_back(k_robot_name, robot_state_info);
+  state_interfaces.emplace_back(k_robot_name, robot_model_info);
+
   return state_interfaces;
-}
-
-std::vector<CommandInterface> FrankaHardwareInterface::export_command_interfaces() {
-  std::vector<CommandInterface> command_interfaces;
-  command_interfaces.reserve(info_.joints.size());
-  for (auto i = 0U; i < info_.joints.size(); i++) {
-    command_interfaces.emplace_back(CommandInterface(
-        info_.joints[i].name, hardware_interface::HW_IF_EFFORT, &hw_commands_.at(i)));
-  }
-  return command_interfaces;
 }
 
 CallbackReturn FrankaHardwareInterface::on_activate(
     const rclcpp_lifecycle::State& /*previous_state*/) {
   robot_->initializeContinuousReading();
-  hw_commands_.fill(0);
   read(rclcpp::Time(0),
        rclcpp::Duration(0, 0));  // makes sure that the robot state is properly initialized.
   RCLCPP_INFO(getLogger(), "Started");
@@ -91,20 +76,37 @@ hardware_interface::return_type FrankaHardwareInterface::read(const rclcpp::Time
     hw_franka_model_ptr_ = robot_->getModel();
   }
   hw_franka_robot_state_ = robot_->read();
-  hw_positions_ = hw_franka_robot_state_.q;
-  hw_velocities_ = hw_franka_robot_state_.dq;
-  hw_efforts_ = hw_franka_robot_state_.tau_J;
+  set_state(k_robot_name + "/" + k_robot_model_interface_name,
+            std::bit_cast<double>(hw_franka_model_ptr_));
+  set_state(k_robot_name + "/" + k_robot_state_interface_name,
+            std::bit_cast<double>(hw_franka_robot_state_addr_));
+
+  for (size_t i = 0; i < kNumberOfJoints; ++i) {
+    set_state(info_.joints[i].name + "/" + hardware_interface::HW_IF_POSITION,
+              hw_franka_robot_state_.q[i]);
+    set_state(info_.joints[i].name + "/" + hardware_interface::HW_IF_VELOCITY,
+              hw_franka_robot_state_.dq[i]);
+    set_state(info_.joints[i].name + "/" + hardware_interface::HW_IF_EFFORT,
+              hw_franka_robot_state_.tau_J[i]);
+  }
+
   return hardware_interface::return_type::OK;
 }
 
 hardware_interface::return_type FrankaHardwareInterface::write(const rclcpp::Time& /*time*/,
                                                                const rclcpp::Duration& /*period*/) {
-  if (std::any_of(hw_commands_.begin(), hw_commands_.end(),
-                  [](double hw_command) { return !std::isfinite(hw_command); })) {
+  std::array<double, kNumberOfJoints> commands;
+
+  for (size_t i = 0; i < kNumberOfJoints; ++i) {
+    commands[i] = get_command(info_.joints[i].name + "/" + hardware_interface::HW_IF_EFFORT);
+  }
+
+  if (std::any_of(commands.begin(), commands.end(),
+                  [](double command) { return !std::isfinite(command); })) {
     return hardware_interface::return_type::ERROR;
   }
 
-  robot_->write(hw_commands_);
+  robot_->write(commands);
   return hardware_interface::return_type::OK;
 }
 
