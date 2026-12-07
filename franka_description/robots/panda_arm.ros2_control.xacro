@@ -17,7 +17,9 @@
 
       <xacro:macro name="configure_joint" params="joint_name initial_position">
         <joint name="${joint_name}">
-          <command_interface name="effort"/>
+          <command_interface name="effort">
+            <param name="initial_value">0</param>
+          </command_interface>
           <state_interface name="position">
             <param name="initial_value">${initial_position}</param>
           </state_interface>
