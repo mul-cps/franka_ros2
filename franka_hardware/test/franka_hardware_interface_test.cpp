@@ -13,6 +13,7 @@
 // limitations under the License.
 
 #include <gmock/gmock.h>
+#include <random>
 #include <rclcpp/rclcpp.hpp>
 
 #include <franka_hardware/franka_hardware_interface.hpp>
@@ -43,6 +44,7 @@ class MockRobot : public franka_hardware::Robot {
 
 auto createHardwareInfo() -> hardware_interface::HardwareComponentInterfaceParams {
   hardware_interface::HardwareComponentInterfaceParams params;
+  params.hardware_info.type = "system";
   std::unordered_map<std::string, std::string> hw_params;
   hw_params["robot_ip"] = "dummy_ip";
 
@@ -73,6 +75,28 @@ auto createHardwareInfo() -> hardware_interface::HardwareComponentInterfaceParam
   return params;
 }
 
+std::vector<hardware_interface::StateInterface::ConstSharedPtr>
+sorted_state_interfaces(franka_hardware::FrankaHardwareInterface &interface)
+{
+  // 'on_export_state_interfaces' retuns the state interfaces unordered
+  std::vector<hardware_interface::StateInterface::ConstSharedPtr> states = interface.on_export_state_interfaces();
+  // sort state interfaces deterministically by name
+  std::sort(states.begin(), states.end(), [](const auto& a, const auto& b) {
+    return a->get_name() < b->get_name();
+  });
+  return states;
+}
+
+std::array<double, 7> array_random()
+{
+  static thread_local std::mt19937 gen{std::random_device{}()};
+  static thread_local std::uniform_real_distribution<double> dist(0.0, 1.0);
+
+  std::array<double, 7> result;
+  std::generate(result.begin(), result.end(), []() { return dist(gen); });
+  return result;
+}
+
 TEST(FrankaHardwareInterfaceTest, when_on_init_called_expect_success) {
   auto mock_robot = std::make_unique<MockRobot>();
   const auto params = createHardwareInfo();
@@ -93,6 +117,10 @@ TEST(FrankaHardwareInterfaceTest, given_that_the_robot_interfaces_set_when_read_
   EXPECT_CALL(*mock_robot, getModel()).WillOnce(testing::Return(model_address));
 
   franka_hardware::FrankaHardwareInterface franka_hardware_interface(std::move(mock_robot));
+
+  const auto params = createHardwareInfo();
+  franka_hardware_interface.on_init(params);
+  franka_hardware_interface.on_export_state_interfaces();
 
   auto time = rclcpp::Time(0, 0);
   auto duration = rclcpp::Duration(0, 0);
@@ -116,11 +144,11 @@ TEST(
 
   const auto params = createHardwareInfo();
   franka_hardware_interface.on_init(params);
+  auto states = sorted_state_interfaces(franka_hardware_interface);
   auto time = rclcpp::Time(0);
   auto duration = rclcpp::Duration(0, 0);
   auto return_type = franka_hardware_interface.read(time, duration);
   EXPECT_EQ(return_type, hardware_interface::return_type::OK);
-  auto states = franka_hardware_interface.export_state_interfaces();
   size_t joint_index = 0;
 
   // Get all the states except the last two reserved for robot state
@@ -130,16 +158,16 @@ TEST(
     }
     const std::string joint_name = k_joint_name + std::to_string(joint_index);
     if (i % 3 == 0) {
-      EXPECT_EQ(states[i].get_name(), joint_name + "/" + k_position_controller);
+      EXPECT_EQ(states[i]->get_name(), joint_name + "/" + k_effort_controller);
     } else if (i % 3 == 1) {
-      EXPECT_EQ(states[i].get_name(), joint_name + "/" + k_velocity_controller);
+      EXPECT_EQ(states[i]->get_name(), joint_name + "/" + k_position_controller);
     } else {
-      EXPECT_EQ(states[i].get_name(), joint_name + "/" + k_effort_controller);
+      EXPECT_EQ(states[i]->get_name(), joint_name + "/" + k_velocity_controller);
     }
 #ifdef HW_HAS_GET_OPT
-    const double val = states[i].get_optional().value();
+    const double val = states[i]->get_optional().value();
 #else
-    const double val = states[i].get_value();
+    const double val = states[i]->get_value();
 #endif
     EXPECT_EQ(val, 0.0);
   }
@@ -164,21 +192,21 @@ TEST(
 
   const auto params = createHardwareInfo();
   franka_hardware_interface.on_init(params);
+  auto states = sorted_state_interfaces(franka_hardware_interface);
   auto time = rclcpp::Time(0);
   auto duration = rclcpp::Duration(0, 0);
   auto return_type = franka_hardware_interface.read(time, duration);
   EXPECT_EQ(return_type, hardware_interface::return_type::OK);
-  auto states = franka_hardware_interface.export_state_interfaces();
-  EXPECT_EQ(states[state_interface_size - 1].get_name(),
+  const auto model_si = states[state_interface_size - 2];
+  EXPECT_EQ(model_si->get_name(),
             "panda/robot_model");  // Last state interface is the robot model state
 #ifdef HW_HAS_GET_OPT
-  const double val = states[state_interface_size - 1].get_optional().value();
+  const double val = model_si->get_optional().value();
 #else
-  const double val = states[state_interface_size - 1].get_value();
+  const double val = model_si->get_value();
 #endif
-  EXPECT_NEAR(val, *reinterpret_cast<double*>(&model_address),
-              k_EPS);  // testing that the casted mock_model ptr
-                       // is correctly pushed to state interface
+  // testing that the casted mock_model ptr is correctly pushed to state interface
+  EXPECT_EQ(std::bit_cast<franka_hardware::Model*>(val), model_address);
 }
 
 TEST(
@@ -189,7 +217,11 @@ TEST(
   auto mock_robot = std::make_unique<MockRobot>();
 
   franka::RobotState robot_state;
-  franka::RobotState* robot_state_address = &robot_state;
+  robot_state.q = array_random();
+  robot_state.q_d = array_random();
+  robot_state.dq = array_random();
+  robot_state.dq_d = array_random();
+  robot_state.ddq_d = array_random();
 
   MockModel mock_model;
   MockModel* model_address = &mock_model;
@@ -200,21 +232,25 @@ TEST(
 
   const auto params = createHardwareInfo();
   franka_hardware_interface.on_init(params);
+  auto states = sorted_state_interfaces(franka_hardware_interface);
   auto time = rclcpp::Time(0);
   auto duration = rclcpp::Duration(0, 0);
   auto return_type = franka_hardware_interface.read(time, duration);
   EXPECT_EQ(return_type, hardware_interface::return_type::OK);
-  auto states = franka_hardware_interface.export_state_interfaces();
-  EXPECT_EQ(states[state_interface_size - 2].get_name(),
+  const auto state_si = states[state_interface_size - 1];
+  EXPECT_EQ(state_si->get_name(),
             "panda/robot_state");  // Last state interface is the robot model state
 #ifdef HW_HAS_GET_OPT
-  const double val = states[state_interface_size - 2].get_optional().value();
+  const double val = state_si->get_optional().value();
 #else
-  const double val = states[state_interface_size - 2].get_value();
+  const double val = state_si->get_value();
 #endif
-  EXPECT_NEAR(val, *reinterpret_cast<double*>(&robot_state_address),
-              k_EPS);  // testing that the casted robot state ptr
-                       // is correctly pushed to state interface
+  // test that the retreived robot state has the original values
+  EXPECT_EQ(std::bit_cast<franka::RobotState*>(val)->q, robot_state.q);
+  EXPECT_EQ(std::bit_cast<franka::RobotState*>(val)->q_d, robot_state.q_d);
+  EXPECT_EQ(std::bit_cast<franka::RobotState*>(val)->dq, robot_state.dq);
+  EXPECT_EQ(std::bit_cast<franka::RobotState*>(val)->dq_d, robot_state.dq_d);
+  EXPECT_EQ(std::bit_cast<franka::RobotState*>(val)->ddq_d, robot_state.ddq_d);
 }
 
 TEST(FrankaHardwareInterfaceTest,
@@ -303,11 +339,13 @@ TEST(FrankaHardwareIntefaceTest, when_write_called_expect_ok) {
 
   const auto params = createHardwareInfo();
   franka_hardware_interface.on_init(params);
+  franka_hardware_interface.on_export_command_interfaces();
 
   const auto time = rclcpp::Time(0, 0);
   const auto duration = rclcpp::Duration(0, 0);
 
-  EXPECT_EQ(franka_hardware_interface.write(time, duration), hardware_interface::return_type::OK);
+  // since nothing claimed the command interfaces, 'read' will read default 'nan' values
+  EXPECT_EQ(franka_hardware_interface.write(time, duration), hardware_interface::return_type::ERROR);
 }
 
 TEST(FrankaHardwareInterfaceTest, when_on_activate_called_expect_success) {
@@ -323,6 +361,10 @@ TEST(FrankaHardwareInterfaceTest, when_on_activate_called_expect_success) {
   EXPECT_CALL(*mock_robot, initializeContinuousReading());
 
   franka_hardware::FrankaHardwareInterface franka_hardware_interface(std::move(mock_robot));
+
+  const auto params = createHardwareInfo();
+  franka_hardware_interface.on_init(params);
+  franka_hardware_interface.on_export_state_interfaces();
 
   EXPECT_EQ(franka_hardware_interface.on_activate(rclcpp_lifecycle::State()),
             rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn::SUCCESS);
