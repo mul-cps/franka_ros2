@@ -45,6 +45,15 @@ void MoveToStartExampleControllerTest::TearDownTestSuite() {
 
 void MoveToStartExampleControllerTest::SetUp() {
   controller_ = std::make_unique<franka_example_controllers::MoveToStartExampleController>();
+
+  for (std::size_t i = 0; i < kDOF; i++) {
+    joint_pos_cmd_[i] = std::make_shared<CommandInterface>(joint_names_[i], HW_IF_EFFORT);
+    ASSERT_TRUE(joint_pos_cmd_[i]->set_value(joint_commands_[i]));
+    joint_pos_state_[i] = std::make_shared<StateInterface>(joint_names_[i], HW_IF_POSITION);
+    ASSERT_TRUE(joint_pos_state_[i]->set_value(joint_q_state_[i]));
+    joint_vel_state_[i] = std::make_shared<StateInterface>(joint_names_[i], HW_IF_VELOCITY);
+    ASSERT_TRUE(joint_vel_state_[i]->set_value(joint_dq_state_[i]));
+  }
 }
 
 void MoveToStartExampleControllerTest::TearDown() {
@@ -61,28 +70,14 @@ void MoveToStartExampleControllerTest::SetUpController() {
   std::vector<LoanedCommandInterface> command_ifs;
   std::vector<LoanedStateInterface> state_ifs;
 
-  command_ifs.emplace_back(joint_1_pos_cmd_, nullptr);
-  command_ifs.emplace_back(joint_2_pos_cmd_, nullptr);
-  command_ifs.emplace_back(joint_3_pos_cmd_, nullptr);
-  command_ifs.emplace_back(joint_4_pos_cmd_, nullptr);
-  command_ifs.emplace_back(joint_5_pos_cmd_, nullptr);
-  command_ifs.emplace_back(joint_6_pos_cmd_, nullptr);
-  command_ifs.emplace_back(joint_7_pos_cmd_, nullptr);
+  for (std::size_t i = 0; i < kDOF; i++) {
+    command_ifs.emplace_back(joint_pos_cmd_[i], nullptr);
+  }
 
-  state_ifs.emplace_back(joint_1_pos_state_);
-  state_ifs.emplace_back(joint_1_vel_state_);
-  state_ifs.emplace_back(joint_2_pos_state_);
-  state_ifs.emplace_back(joint_2_vel_state_);
-  state_ifs.emplace_back(joint_3_pos_state_);
-  state_ifs.emplace_back(joint_3_vel_state_);
-  state_ifs.emplace_back(joint_4_pos_state_);
-  state_ifs.emplace_back(joint_4_vel_state_);
-  state_ifs.emplace_back(joint_5_pos_state_);
-  state_ifs.emplace_back(joint_5_vel_state_);
-  state_ifs.emplace_back(joint_6_pos_state_);
-  state_ifs.emplace_back(joint_6_vel_state_);
-  state_ifs.emplace_back(joint_7_pos_state_);
-  state_ifs.emplace_back(joint_7_vel_state_);
+  for (std::size_t i = 0; i < kDOF; i++) {
+    state_ifs.emplace_back(joint_pos_state_[i]);
+    state_ifs.emplace_back(joint_vel_state_[i]);
+  }
 
   controller_->assign_interfaces(std::move(command_ifs), std::move(state_ifs));
 }
@@ -141,11 +136,7 @@ TEST_F(MoveToStartExampleControllerTest, correct_setup_on_update_expect_ok) {
 
   ASSERT_EQ(controller_->update(time, duration), controller_interface::return_type::OK);
 
-  exp_val_near(*joint_1_pos_cmd_);
-  exp_val_near(*joint_2_pos_cmd_);
-  exp_val_near(*joint_3_pos_cmd_);
-  exp_val_near(*joint_4_pos_cmd_);
-  exp_val_near(*joint_5_pos_cmd_);
-  exp_val_near(*joint_6_pos_cmd_);
-  exp_val_near(*joint_7_pos_cmd_);
+  for (std::size_t i = 0; i < kDOF; i++) {
+    exp_val_near(*joint_pos_cmd_[i]);
+  }
 }

@@ -46,40 +46,24 @@ class MoveToStartExampleControllerTest : public ::testing::Test {
   std::unique_ptr<franka_example_controllers::MoveToStartExampleController> controller_;
 
   // dummy joint state values used for tests
+  static constexpr uint8_t kDOF = 7;
   const std::vector<std::string> joint_names_ = {"joint1", "joint2", "joint3", "joint4",
                                                  "joint5", "joint6", "joint7"};
-  std::vector<double> joint_commands_ = {1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
+  static constexpr std::array<double, kDOF> joint_commands_ = {1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
 
   // The joint goal pose for the move to start controller
-  std::vector<double> joint_q_state_ = {0, -0.785398, 0, -2.35619, 0, 1.5708, 0.785398};
-  std::vector<double> joint_dq_state_ = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+  static constexpr std::array<double, kDOF> joint_q_state_ = {0, -0.785398, 0, -2.35619, 0, 1.5708, 0.785398};
+  static constexpr std::array<double, kDOF> joint_dq_state_ = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
 
   std::vector<double> K_gains_ = {1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
   std::vector<double> D_gains_ = {1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
 
-  CommandInterface::SharedPtr joint_1_pos_cmd_ = std::make_shared<CommandInterface>(joint_names_[0], HW_IF_EFFORT, &joint_commands_[0]);
-  CommandInterface::SharedPtr joint_2_pos_cmd_ = std::make_shared<CommandInterface>(joint_names_[1], HW_IF_EFFORT, &joint_commands_[1]);
-  CommandInterface::SharedPtr joint_3_pos_cmd_ = std::make_shared<CommandInterface>(joint_names_[2], HW_IF_EFFORT, &joint_commands_[2]);
-  CommandInterface::SharedPtr joint_4_pos_cmd_ = std::make_shared<CommandInterface>(joint_names_[3], HW_IF_EFFORT, &joint_commands_[3]);
-  CommandInterface::SharedPtr joint_5_pos_cmd_ = std::make_shared<CommandInterface>(joint_names_[4], HW_IF_EFFORT, &joint_commands_[4]);
-  CommandInterface::SharedPtr joint_6_pos_cmd_ = std::make_shared<CommandInterface>(joint_names_[5], HW_IF_EFFORT, &joint_commands_[5]);
-  CommandInterface::SharedPtr joint_7_pos_cmd_ = std::make_shared<CommandInterface>(joint_names_[6], HW_IF_EFFORT, &joint_commands_[6]);
+  // Position command interfaces
+  std::array<CommandInterface::SharedPtr, kDOF> joint_pos_cmd_;
 
   // Position state interfaces
-  StateInterface::ConstSharedPtr joint_1_pos_state_ = std::make_shared<StateInterface>(joint_names_[0], HW_IF_POSITION, &joint_q_state_[0]);
-  StateInterface::ConstSharedPtr joint_2_pos_state_ = std::make_shared<StateInterface>(joint_names_[1], HW_IF_POSITION, &joint_q_state_[1]);
-  StateInterface::ConstSharedPtr joint_3_pos_state_ = std::make_shared<StateInterface>(joint_names_[2], HW_IF_POSITION, &joint_q_state_[2]);
-  StateInterface::ConstSharedPtr joint_4_pos_state_ = std::make_shared<StateInterface>(joint_names_[3], HW_IF_POSITION, &joint_q_state_[3]);
-  StateInterface::ConstSharedPtr joint_5_pos_state_ = std::make_shared<StateInterface>(joint_names_[4], HW_IF_POSITION, &joint_q_state_[4]);
-  StateInterface::ConstSharedPtr joint_6_pos_state_ = std::make_shared<StateInterface>(joint_names_[5], HW_IF_POSITION, &joint_q_state_[5]);
-  StateInterface::ConstSharedPtr joint_7_pos_state_ = std::make_shared<StateInterface>(joint_names_[6], HW_IF_POSITION, &joint_q_state_[6]);
+  std::array<StateInterface::SharedPtr, kDOF> joint_pos_state_;
 
   // Velocity state interfaces
-  StateInterface::ConstSharedPtr joint_1_vel_state_ = std::make_shared<StateInterface>(joint_names_[0], HW_IF_VELOCITY, &joint_dq_state_[0]);
-  StateInterface::ConstSharedPtr joint_2_vel_state_ = std::make_shared<StateInterface>(joint_names_[1], HW_IF_VELOCITY, &joint_dq_state_[1]);
-  StateInterface::ConstSharedPtr joint_3_vel_state_ = std::make_shared<StateInterface>(joint_names_[2], HW_IF_VELOCITY, &joint_dq_state_[2]);
-  StateInterface::ConstSharedPtr joint_4_vel_state_ = std::make_shared<StateInterface>(joint_names_[3], HW_IF_VELOCITY, &joint_dq_state_[3]);
-  StateInterface::ConstSharedPtr joint_5_vel_state_ = std::make_shared<StateInterface>(joint_names_[4], HW_IF_VELOCITY, &joint_dq_state_[4]);
-  StateInterface::ConstSharedPtr joint_6_vel_state_ = std::make_shared<StateInterface>(joint_names_[5], HW_IF_VELOCITY, &joint_dq_state_[5]);
-  StateInterface::ConstSharedPtr joint_7_vel_state_ = std::make_shared<StateInterface>(joint_names_[6], HW_IF_VELOCITY, &joint_dq_state_[6]);
+  std::array<StateInterface::SharedPtr, kDOF> joint_vel_state_;
 };

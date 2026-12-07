@@ -52,17 +52,12 @@ class TestGravityCompensationExample : public ::testing::Test {
   std::unique_ptr<franka_example_controllers::GravityCompensationExampleController> controller_;
 
   // dummy joint state values used for tests
+  static constexpr uint8_t kDOF = 7;
   const std::vector<std::string> joint_names_ = {"joint1", "joint2", "joint3", "joint4",
                                                  "joint5", "joint6", "joint7"};
-  std::vector<double> joint_commands_ = {1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
+  static constexpr std::array<double, kDOF> joint_commands_ = {1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
 
-  CommandInterface::SharedPtr joint_1_pos_cmd_ = std::make_shared<CommandInterface>(joint_names_[0], HW_IF_EFFORT, &joint_commands_[0]);
-  CommandInterface::SharedPtr joint_2_pos_cmd_ = std::make_shared<CommandInterface>(joint_names_[1], HW_IF_EFFORT, &joint_commands_[1]);
-  CommandInterface::SharedPtr joint_3_pos_cmd_ = std::make_shared<CommandInterface>(joint_names_[2], HW_IF_EFFORT, &joint_commands_[2]);
-  CommandInterface::SharedPtr joint_4_pos_cmd_ = std::make_shared<CommandInterface>(joint_names_[3], HW_IF_EFFORT, &joint_commands_[3]);
-  CommandInterface::SharedPtr joint_5_pos_cmd_ = std::make_shared<CommandInterface>(joint_names_[4], HW_IF_EFFORT, &joint_commands_[4]);
-  CommandInterface::SharedPtr joint_6_pos_cmd_ = std::make_shared<CommandInterface>(joint_names_[5], HW_IF_EFFORT, &joint_commands_[5]);
-  CommandInterface::SharedPtr joint_7_pos_cmd_ = std::make_shared<CommandInterface>(joint_names_[6], HW_IF_EFFORT, &joint_commands_[6]);
+  std::array<CommandInterface::SharedPtr, kDOF> joint_pos_cmd_;
 };
 
 void TestGravityCompensationExample::SetUpTestSuite() {
@@ -76,6 +71,10 @@ void TestGravityCompensationExample::TearDownTestSuite() {
 void TestGravityCompensationExample::SetUp() {
   controller_ =
       std::make_unique<franka_example_controllers::GravityCompensationExampleController>();
+  for (std::size_t i = 0; i < kDOF; i++) {
+    joint_pos_cmd_[i] = std::make_shared<CommandInterface>(joint_names_[i], HW_IF_EFFORT);
+    ASSERT_TRUE(joint_pos_cmd_[i]->set_value(joint_commands_[i]));
+  }
 }
 
 void TestGravityCompensationExample::TearDown() {
@@ -90,13 +89,9 @@ void TestGravityCompensationExample::SetUpController() {
   const auto result = controller_->init(params);
   ASSERT_EQ(result, controller_interface::return_type::OK);
   std::vector<LoanedCommandInterface> command_ifs;
-  command_ifs.emplace_back(joint_1_pos_cmd_, nullptr);
-  command_ifs.emplace_back(joint_2_pos_cmd_, nullptr);
-  command_ifs.emplace_back(joint_3_pos_cmd_, nullptr);
-  command_ifs.emplace_back(joint_4_pos_cmd_, nullptr);
-  command_ifs.emplace_back(joint_5_pos_cmd_, nullptr);
-  command_ifs.emplace_back(joint_6_pos_cmd_, nullptr);
-  command_ifs.emplace_back(joint_7_pos_cmd_, nullptr);
+  for (std::size_t i = 0; i < kDOF; i++) {
+    command_ifs.emplace_back(joint_pos_cmd_[i], nullptr);
+  }
 
   controller_->get_node()->declare_parameter("joints", std::vector<std::string>{});
 
@@ -142,11 +137,7 @@ TEST_F(TestGravityCompensationExample, given_joints_and_interface_when_update_ex
             controller_interface::return_type::OK);
 
   // check joint commands are updated to zero torque value
-  assert_val_eq(*joint_1_pos_cmd_);
-  assert_val_eq(*joint_2_pos_cmd_);
-  assert_val_eq(*joint_3_pos_cmd_);
-  assert_val_eq(*joint_4_pos_cmd_);
-  assert_val_eq(*joint_5_pos_cmd_);
-  assert_val_eq(*joint_6_pos_cmd_);
-  assert_val_eq(*joint_7_pos_cmd_);
+  for (std::size_t i = 0; i < kDOF; i++) {
+    assert_val_eq(*joint_pos_cmd_[i]);
+  }
 }
