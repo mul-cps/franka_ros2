@@ -13,6 +13,7 @@
 // limitations under the License.
 
 #include "franka_robot_model_test.hpp"
+#include <bit>
 #include <exception>
 
 #include <memory>
@@ -34,12 +35,14 @@ void FrankaRobotModelTest::SetUp() {
 
 TEST_F(FrankaRobotModelTest, given_franka_semantic_model_initialized_when_get_coriolis_expect_one) {
   std::vector<std::string> interface_names = franka_robot_model_friend->get_state_interface_names();
-  const hardware_interface::StateInterface::ConstSharedPtr franka_hw_model = \
+  const hardware_interface::StateInterface::SharedPtr franka_hw_model = \
       std::make_shared<hardware_interface::StateInterface>(
-          robot_name, franka_model_interface_name, reinterpret_cast<double*>(&model_address));
-  const hardware_interface::StateInterface::ConstSharedPtr franka_hw_state = \
+          robot_name, franka_model_interface_name);
+  ASSERT_TRUE(franka_hw_model->set_value(std::bit_cast<double>(model_address)));
+  const hardware_interface::StateInterface::SharedPtr franka_hw_state = \
       std::make_shared<hardware_interface::StateInterface>(
-          robot_name, franka_state_interface_name, reinterpret_cast<double*>(&robot_state_address));
+          robot_name, franka_state_interface_name);
+  ASSERT_TRUE(franka_hw_state->set_value(std::bit_cast<double>(robot_state_address)));
   std::vector<hardware_interface::LoanedStateInterface> temp_state_interfaces;
   temp_state_interfaces.reserve(size);
   temp_state_interfaces.emplace_back(franka_hw_state);
@@ -57,12 +60,14 @@ TEST_F(FrankaRobotModelTest, given_franka_semantic_model_initialized_when_get_co
 
 TEST_F(FrankaRobotModelTest, validate_state_names_and_size) {
   std::vector<std::string> interface_names = franka_robot_model_friend->get_state_interface_names();
-  const hardware_interface::StateInterface::ConstSharedPtr franka_hw_model = \
+  const hardware_interface::StateInterface::SharedPtr franka_hw_model = \
       std::make_shared<hardware_interface::StateInterface>(
-          robot_name, franka_model_interface_name, reinterpret_cast<double*>(&model_address));
-  const hardware_interface::StateInterface::ConstSharedPtr franka_hw_state = \
+          robot_name, franka_model_interface_name);
+  ASSERT_TRUE(franka_hw_model->set_value(std::bit_cast<double>(model_address)));
+  const hardware_interface::StateInterface::SharedPtr franka_hw_state = \
       std::make_shared<hardware_interface::StateInterface>(
-          robot_name, franka_state_interface_name, reinterpret_cast<double*>(&robot_state_address));
+          robot_name, franka_state_interface_name);
+  ASSERT_TRUE(franka_hw_state->set_value(std::bit_cast<double>(robot_state_address)));
   std::vector<hardware_interface::LoanedStateInterface> temp_state_interfaces;
   temp_state_interfaces.reserve(size);
   temp_state_interfaces.emplace_back(franka_hw_state);
@@ -85,12 +90,14 @@ TEST_F(FrankaRobotModelTest, validate_state_names_and_size) {
 
 TEST_F(FrankaRobotModelTest, given_franka_semantic_model_initialized_when_get_gravity_expect_one) {
   std::vector<std::string> interface_names = franka_robot_model_friend->get_state_interface_names();
-  const hardware_interface::StateInterface::ConstSharedPtr franka_hw_model = \
+  const hardware_interface::StateInterface::SharedPtr franka_hw_model = \
       std::make_shared<hardware_interface::StateInterface>(
-          robot_name, franka_model_interface_name, reinterpret_cast<double*>(&model_address));
-  const hardware_interface::StateInterface::ConstSharedPtr franka_hw_state = \
+          robot_name, franka_model_interface_name);
+  ASSERT_TRUE(franka_hw_model->set_value(std::bit_cast<double>(model_address)));
+  const hardware_interface::StateInterface::SharedPtr franka_hw_state = \
       std::make_shared<hardware_interface::StateInterface>(
-          robot_name, franka_state_interface_name, reinterpret_cast<double*>(&robot_state_address));
+          robot_name, franka_state_interface_name);
+  ASSERT_TRUE(franka_hw_state->set_value(std::bit_cast<double>(robot_state_address)));
 
   std::vector<hardware_interface::LoanedStateInterface> temp_state_interfaces;
   temp_state_interfaces.reserve(size);
@@ -111,12 +118,14 @@ TEST_F(FrankaRobotModelTest, given_franka_semantic_model_initialized_when_get_gr
 
 TEST_F(FrankaRobotModelTest, given_franka_semantic_model_initialized_when_get_pose_expect_one) {
   std::vector<std::string> interface_names = franka_robot_model_friend->get_state_interface_names();
-  const hardware_interface::StateInterface::ConstSharedPtr franka_hw_model = \
+  const hardware_interface::StateInterface::SharedPtr franka_hw_model = \
       std::make_shared<hardware_interface::StateInterface>(
-          robot_name, franka_model_interface_name, reinterpret_cast<double*>(&model_address));
-  const hardware_interface::StateInterface::ConstSharedPtr franka_hw_state = \
+          robot_name, franka_model_interface_name);
+  ASSERT_TRUE(franka_hw_model->set_value(std::bit_cast<double>(model_address)));
+  const hardware_interface::StateInterface::SharedPtr franka_hw_state = \
       std::make_shared<hardware_interface::StateInterface>(
-          robot_name, franka_state_interface_name, reinterpret_cast<double*>(&robot_state_address));
+          robot_name, franka_state_interface_name);
+  ASSERT_TRUE(franka_hw_state->set_value(std::bit_cast<double>(robot_state_address)));
 
   std::vector<hardware_interface::LoanedStateInterface> temp_state_interfaces;
   temp_state_interfaces.reserve(size);
@@ -137,12 +146,14 @@ TEST_F(FrankaRobotModelTest, given_franka_semantic_model_initialized_when_get_po
 
 TEST_F(FrankaRobotModelTest, given_franka_semantic_model_initialized_when_get_mass_expect_correct) {
   std::vector<std::string> interface_names = franka_robot_model_friend->get_state_interface_names();
-  const hardware_interface::StateInterface::ConstSharedPtr franka_hw_model = \
+  const hardware_interface::StateInterface::SharedPtr franka_hw_model = \
       std::make_shared<hardware_interface::StateInterface>(
-          robot_name, franka_model_interface_name, reinterpret_cast<double*>(&model_address));
-  const hardware_interface::StateInterface::ConstSharedPtr franka_hw_state = \
+          robot_name, franka_model_interface_name);
+  ASSERT_TRUE(franka_hw_model->set_value(std::bit_cast<double>(model_address)));
+  const hardware_interface::StateInterface::SharedPtr franka_hw_state = \
       std::make_shared<hardware_interface::StateInterface>(
-          robot_name, franka_state_interface_name, reinterpret_cast<double*>(&robot_state_address));
+          robot_name, franka_state_interface_name);
+  ASSERT_TRUE(franka_hw_state->set_value(std::bit_cast<double>(robot_state_address)));
 
   std::vector<hardware_interface::LoanedStateInterface> temp_state_interfaces;
   temp_state_interfaces.reserve(size);

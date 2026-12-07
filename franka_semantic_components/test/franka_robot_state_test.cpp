@@ -14,6 +14,7 @@
 
 #include "franka_robot_state_test.hpp"
 
+#include <bit>
 #include <memory>
 #include <string>
 #include <vector>
@@ -34,9 +35,9 @@ void FrankaRobotStateTest::SetUp() {
   robot_state.q_d = joint_velocities;
   robot_state.robot_mode = robot_mode;
 
-  const hardware_interface::StateInterface::ConstSharedPtr franka_hw_state = \
-      std::make_shared<hardware_interface::StateInterface>(
-          robot_name, franka_state_interface_name, reinterpret_cast<double*>(&robot_state_address));
+  const hardware_interface::StateInterface::SharedPtr franka_hw_state = \
+      std::make_shared<hardware_interface::StateInterface>(robot_name, franka_state_interface_name);
+  ASSERT_TRUE(franka_hw_state->set_value(std::bit_cast<double>(robot_state_address)));
   std::vector<hardware_interface::LoanedStateInterface> temp_state_interfaces;
 
   temp_state_interfaces.reserve(size);
