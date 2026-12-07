@@ -16,8 +16,12 @@ jobs:
 
     container:
       image: ubuntu:${{ matrix.ubuntu }}
+      options: --privileged
 
     steps:
+    - name: Disable ASLR
+      run: sysctl -w kernel.randomize_va_space=0
+
     - uses: ros-tooling/setup-ros@v0.7
 
     - uses: actions/checkout@v7
